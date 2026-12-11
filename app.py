@@ -120,7 +120,10 @@ if uploaded_file is not None:
 
         st.subheader("Global Feature Importances (SHAP values)")
         if isinstance(shap_vals, list):
-            global_imp = np.abs(np.stack(shap_vals, axis=0)).mean(axis=(0, 1))
+            sv_arr = np.stack(shap_vals, axis=0)
+            global_imp = np.abs(sv_arr).mean(axis=(0, 1))
+        elif shap_vals.ndim == 3:
+            global_imp = np.abs(shap_vals).mean(axis=(0, 2))
         else:
             global_imp = np.abs(shap_vals).mean(axis=0)
 
@@ -133,6 +136,8 @@ if uploaded_file is not None:
 
         if isinstance(shap_vals, list):
             local_sv = shap_vals[int(y_a[student_idx])][student_idx]
+        elif shap_vals.ndim == 3:
+            local_sv = shap_vals[student_idx, :, int(y_a[student_idx])]
         else:
             local_sv = shap_vals[student_idx]
 
