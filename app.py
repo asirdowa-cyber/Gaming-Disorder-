@@ -45,7 +45,7 @@ if uploaded_file is not None:
         return 2.0
 
     def extract_numeric(series):
-        if np.issubdtype(series.dtype, np.number):
+        if pd.api.types.is_numeric_dtype(series):
             return pd.to_numeric(series, errors="coerce")
         extracted = series.astype(str).str.extract(r"(\d+\.?\d*)")[0]
         return pd.to_numeric(extracted, errors="coerce")
@@ -94,7 +94,7 @@ if uploaded_file is not None:
         for c in z_cols:
             std_val = work_df[c].std()
             z_mat[c] = (work_df[c] - work_df[c].mean()) / std_val if std_val and std_val > 0 else 0.0
-        
+
         z_risk = z_mat["Weekday_Hours"] + z_mat["Weekend_Hours"] + z_mat["Session_Freq"] + z_mat["Bedtime_Score"] - z_mat["Sleep_Hours"]
         y_a = pd.qcut(z_risk, q=4, labels=[0, 1, 2, 3], duplicates="drop").astype(int).values
 
@@ -109,12 +109,12 @@ if uploaded_file is not None:
             feat_a[col] = feat_a[col].fillna(mode_val.iloc[0] if len(mode_val) > 0 else "Missing")
 
         X_a = pd.get_dummies(feat_a, drop_first=True).astype(float)
-        
+
         # Train GBDT baseline for live SHAP feature interpretation
         sc_full_a = StandardScaler()
         X_full_a_sc = sc_full_a.fit_transform(X_a)
         gbdt_model = HistGradientBoostingClassifier(max_iter=100, random_state=42).fit(X_full_a_sc, y_a)
-        
+
         explainer = shap.TreeExplainer(gbdt_model)
         shap_vals = explainer.shap_values(X_full_a_sc)
 
@@ -123,19 +123,19 @@ if uploaded_file is not None:
             global_imp = np.abs(np.stack(shap_vals, axis=0)).mean(axis=(0, 1))
         else:
             global_imp = np.abs(shap_vals).mean(axis=0)
-        
+
         fig2, ax2 = plt.subplots(figsize=(10, 5))
         pd.Series(global_imp, index=X_a.columns).sort_values().tail(10).plot(kind="barh", color="#1E4E79", ax=ax2)
         st.pyplot(fig2)
 
         st.subheader("Single Student Local Risk Diagnostic Tool")
         student_idx = st.slider("Select Student Row Index", 0, len(X_a)-1, 0)
-        
+
         if isinstance(shap_vals, list):
             local_sv = shap_vals[int(y_a[student_idx])][student_idx]
         else:
             local_sv = shap_vals[student_idx]
-            
+
         fig3, ax3 = plt.subplots(figsize=(10, 4))
         local_series = pd.Series(local_sv, index=X_a.columns)
         top_local = local_series.reindex(local_series.abs().sort_values(ascending=True).tail(8).index)
